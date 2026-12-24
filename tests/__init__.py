@@ -1,0 +1,1 @@
+"""EMISSION automated tests."""

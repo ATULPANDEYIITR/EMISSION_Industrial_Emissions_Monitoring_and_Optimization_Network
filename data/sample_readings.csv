@@ -1,0 +1,2 @@
+facility_id,facility_name,stack_id,observed_at,co2_ppm,nox_mg_nm3,so2_mg_nm3,pm25_mg_nm3,temperature_c,flow_nm3_h
+FAC-EXAMPLE,Example Works,STACK-EXAMPLE,2026-12-24T02:30:00Z,760,35,22,14,125,98000

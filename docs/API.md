@@ -1,0 +1,66 @@
+# API reference
+
+Base URL: `http://127.0.0.1:8080`
+
+All request and response bodies use UTF-8 JSON, except the CSV text nested in the CSV-import JSON field.
+
+## Health
+
+`GET /api/health`
+
+Returns service status and version.
+
+## Overview
+
+`GET /api/overview`
+
+Returns:
+- `kpis`: facility count, stack count, readings in the recent window, operational compliance rate, average CO₂, and active alert count.
+- `facilities`: latest status and measurements for each facility.
+- `alerts`: latest-per-stack threshold crossings.
+- `recommendations`: rule-based inspection prompts associated with current threshold signals.
+- `trend`: 24 hourly buckets for CO₂, NOₓ, SO₂, and PM2.5.
+- `pollutants`: latest per-stack average for NOₓ, SO₂, and PM2.5.
+- `thresholds`: active operational configuration.
+
+## Readings
+
+`GET /api/readings?limit=100`
+
+`limit` must be an integer from 1 to 500. Response contains `items` and the overall `count`.
+
+## Ingest one reading
+
+`POST /api/readings`
+
+Required fields:
+- `facility_id`, `facility_name`, `stack_id`, `observed_at`
+- `co2_ppm`, `nox_mg_nm3`, `so2_mg_nm3`, `pm25_mg_nm3`
+- `temperature_c`, `flow_nm3_h`
+
+All measurement values must be numeric and finite. Concentrations cannot be negative. Flow must be greater than zero. Timestamps must be ISO-8601; timezone-naive values are interpreted as UTC. Request body maximum is 1 MB.
+
+Successful response is `201 Created` with the stored item and current alert summary.
+
+## Import CSV
+
+`POST /api/ingest/csv`
+
+Body:
+
+```json
+{"csv":"facility_id,facility_name,stack_id,observed_at,co2_ppm,nox_mg_nm3,so2_mg_nm3,pm25_mg_nm3,temperature_c,flow_nm3_h\nFAC-01,North Works,STACK-01,2026-12-24T00:00:00Z,700,25,10,5,100,50000"}
+```
+
+The CSV header must include all required measurement columns. The entire batch is validated before insertion. Maximum payload is 1 MB and maximum batch size is 500 rows.
+
+## Status codes
+
+- `200`: successful read
+- `201`: successful ingestion
+- `400`: invalid body, field, timestamp, query parameter, or CSV
+- `404`: unknown route or asset
+- `413`: request body too large
+- `500`: unexpected storage or server error
+
+Internal exception details are logged server-side and are not returned to clients.

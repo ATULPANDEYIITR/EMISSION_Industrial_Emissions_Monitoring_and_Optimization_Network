@@ -1,0 +1,9 @@
+{
+  "_note": "Demonstration operational alert thresholds only. Replace with approved site-specific values. These are not regulatory limits.",
+  "thresholds": {
+    "co2_ppm": 1000,
+    "nox_mg_nm3": 50,
+    "so2_mg_nm3": 50,
+    "pm25_mg_nm3": 30
+  }
+}
