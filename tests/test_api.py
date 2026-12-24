@@ -40,6 +40,19 @@ class ApiTests(unittest.TestCase):
         status, overview = self.get_json("/api/overview")
         self.assertEqual(status, 200); self.assertEqual(overview["kpis"]["facilities"], 3)
 
+    def test_advanced_analytics_endpoint(self):
+        status, analytics = self.get_json("/api/analytics")
+        self.assertEqual(status, 200)
+        self.assertEqual(analytics["summary"]["assets_analyzed"], 6)
+        self.assertEqual(len(analytics["assets"]), 6)
+        self.assertIn("nox_mg_nm3", analytics["summary"]["mass_emission_kg_h"])
+        self.assertIn("methodology", analytics)
+
+    def test_advanced_analytics_rejects_invalid_stale_window(self):
+        with self.assertRaises(HTTPError) as error:
+            urlopen(self.base + "/api/analytics?stale_after_minutes=0", timeout=3)
+        self.assertEqual(error.exception.code, 400)
+
     def test_ingests_valid_reading(self):
         status, result = self.post_json("/api/readings", sample())
         self.assertEqual(status, 201); self.assertEqual(result["item"]["facility_id"], "FAC-01")

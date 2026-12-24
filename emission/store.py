@@ -279,6 +279,31 @@ class EmissionStore:
             "thresholds": self.thresholds,
         }
 
+    def analytics(self, stale_after_minutes: int = 90) -> dict[str, Any]:
+        """Return advanced telemetry diagnostics from a bounded recent history."""
+        from .analytics import analyze_readings
+
+        with closing(self._connect()) as connection:
+            total = int(connection.execute("SELECT COUNT(*) FROM readings").fetchone()[0])
+            rows = connection.execute(
+                """
+                SELECT * FROM readings
+                ORDER BY observed_at DESC, id DESC
+                LIMIT 10000
+                """
+            ).fetchall()
+        result = analyze_readings(
+            [dict(row) for row in rows],
+            self.thresholds,
+            stale_after_minutes=stale_after_minutes,
+        )
+        result["history_window"] = {
+            "rows_analyzed": len(rows),
+            "total_readings": total,
+            "truncated": total > len(rows),
+        }
+        return result
+
     def seed_demo_data(self) -> None:
         """Seed a deterministic, clearly labelled sample dataset for first launch."""
         from datetime import timedelta

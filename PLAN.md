@@ -11,6 +11,7 @@ Build a self-hosted industrial emissions monitoring and optimization foundation:
 - [x] Provide a dependency-free Python HTTP service and SQLite persistence.
 - [x] Validate measurement fields, timestamps, numeric ranges, request sizes, and CSV shape.
 - [x] Provide facility, stack, trend, alert, and measurement read models.
+- [x] Add robust anomaly screening, EWMA, descriptive trends, telemetry freshness/flatline checks, and pollutant mass-load analytics.
 - [x] Provide a responsive, keyboard-usable dashboard with export actions.
 - [x] Provide a C++17 mass-emission calculation utility and automated tests.
 - [x] Add Python and C++ continuous integration.

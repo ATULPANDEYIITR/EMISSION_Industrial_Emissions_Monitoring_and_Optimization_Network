@@ -166,16 +166,72 @@
       context.strokeStyle = colors[j]; context.lineWidth = j === 0 ? 2 : 1.6; context.lineJoin = "round"; context.stroke();
     });
   }
+  function renderAdvancedAnalytics(data) {
+    state.analytics = data;
+    const summary = data.summary || {};
+    const loads = summary.mass_emission_kg_h || {};
+    const entries = [
+      ["NOₓ", "nox_mg_nm3", "mass-nox"],
+      ["SO₂", "so2_mg_nm3", "mass-so2"],
+      ["PM2.5", "pm25_mg_nm3", "mass-pm"]
+    ];
+    const maxLoad = Math.max(0.001, ...entries.map((item) => Number(loads[item[1]] || 0)));
+    $("#mass-load-list").innerHTML = entries.map((item) => {
+      const value = Number(loads[item[1]] || 0);
+      const width = Math.min(100, Math.max(0, value / maxLoad * 100));
+      return '<div class="mass-load-item"><div class="mass-load-head"><span>' + item[0] +
+        '</span><strong>' + fmt(value, 3) + ' kg/h</strong></div><div class="mass-track"><div class="mass-fill ' +
+        item[2] + '" style="width:' + width.toFixed(1) + '%"></div></div><div class="mass-load-sub">' +
+        '<span>Fleet sum from latest stack readings</span><span>' + (width >= 99.9 ? "Highest" : "Relative") +
+        '</span></div></div>';
+    }).join("");
+    $("#diagnostic-kpis").innerHTML = [
+      [summary.fresh_assets, "Fresh stacks"],
+      [summary.stale_or_future_assets, "Stale / future"],
+      [summary.anomalous_assets, "Anomalous"],
+      [summary.quality_flags, "Quality flags"]
+    ].map((item) => '<div class="diagnostic-kpi"><strong>' + fmt(item[0]) +
+      '</strong><span>' + item[1] + '</span></div>').join("");
+
+    const assets = data.assets || [];
+    const attention = assets.filter((asset) =>
+      asset.telemetry_state !== "fresh" || asset.anomaly_detected || (asset.quality_flags || []).length
+    ).slice(0, 6);
+    if (!attention.length) {
+      $("#diagnostic-list").innerHTML = '<div class="empty-alert">No current freshness, flatline or anomaly flags.</div>';
+      return;
+    }
+    $("#diagnostic-list").innerHTML = attention.map((asset) => {
+      const anomalyMetrics = Object.entries(asset.metrics || {})
+        .filter((entry) => entry[1].anomaly)
+        .map((entry) => entry[0].replace("_mg_nm3", "").replace("_ppm", "").toUpperCase());
+      const flags = (asset.quality_flags || []).map((flag) => flag.code.replaceAll("_", " "));
+      const stateLabel = asset.telemetry_state === "fresh" ? "FRESH" :
+        asset.telemetry_state === "stale" ? "STALE · " + fmt(asset.age_minutes) + "m" : "FUTURE TIME";
+      const detail = [
+        anomalyMetrics.length ? "ANOMALY: " + anomalyMetrics.join(", ") : "",
+        flags.length ? flags.join(", ") : "",
+        "n=" + fmt(asset.sample_count)
+      ].filter(Boolean).join(" · ");
+      const indicator = asset.anomaly_detected ? "anomaly" :
+        asset.telemetry_state === "fresh" ? "" : "stale";
+      return '<div class="diagnostic-item"><span class="diagnostic-indicator ' + indicator +
+        '"></span><div class="diagnostic-copy"><strong>' + esc(asset.facility_name) + " / " +
+        esc(asset.stack_id) + '</strong><small>' + esc(detail) + '</small></div><span class="diagnostic-state">' +
+        esc(stateLabel) + "</span></div>";
+    }).join("");
+  }
+
   async function refresh() {
     const button = $("#refresh-button");
     button.disabled = true; button.textContent = "…";
     try {
-      const results = await Promise.all([api("/api/overview"), api("/api/readings?limit=100")]);
-      const overview = results[0], readings = results[1];
+      const results = await Promise.all([api("/api/overview"), api("/api/readings?limit=100"), api("/api/analytics").catch((error) => { toast("Advanced analytics unavailable: " + error.message); return null; })]);
+      const overview = results[0], readings = results[1], analytics = results[2];
       state.overview = overview;
       renderKpis(overview); renderPollutants(overview); renderFacilities(overview);
       renderAlerts(overview); renderRecommendations(overview.recommendations);
-      renderReadings(readings.items, readings.count); drawTrend(overview.trend);
+      renderReadings(readings.items, readings.count); drawTrend(overview.trend); if (analytics) renderAdvancedAnalytics(analytics);
       text("#connection-label", "Connected");
       text("#last-sync", "Synced " + new Date().toLocaleTimeString());
       text("#trend-updated", "Updated " + new Date(overview.generated_at).toLocaleTimeString());
@@ -208,7 +264,7 @@
       generated_at:state.overview.generated_at,
       note:"Operational monitoring summary. Configured thresholds are not regulatory limits.",
       kpis:state.overview.kpis, facilities:state.overview.facilities,
-      alerts:state.overview.alerts, thresholds:state.overview.thresholds
+      alerts:state.overview.alerts, thresholds:state.overview.thresholds, analytics:state.analytics
     };
     download("emission-summary-" + new Date().toISOString().slice(0,10) + ".json",
       "application/json", JSON.stringify(report,null,2));

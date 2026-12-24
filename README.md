@@ -73,6 +73,7 @@ Edit `config/emission_thresholds.json` or set `THRESHOLDS_PATH` to a site-approv
 |---|---|---|
 | GET | `/api/health` | Service status and version |
 | GET | `/api/overview` | KPIs, facility/stack status, trend, alerts, recommendations |
+| GET | `/api/analytics?stale_after_minutes=90` | Robust anomaly screening, telemetry diagnostics and pollutant mass loads |
 | GET | `/api/readings?limit=100` | Latest 1–500 readings |
 | POST | `/api/readings` | Ingest one JSON measurement |
 | POST | `/api/ingest/csv` | Ingest a CSV string in a JSON body |
@@ -120,6 +121,7 @@ The default is a local single-node service bound to `127.0.0.1`. The included se
 
 - [Architecture](docs/ARCHITECTURE.md)
 - [API reference](docs/API.md)
+- [Advanced analytics methodology](docs/ANALYTICS.md)
 - [Operations guide](docs/OPERATIONS.md)
 - [Security policy](SECURITY.md)
 - [Delivery plan](PLAN.md)

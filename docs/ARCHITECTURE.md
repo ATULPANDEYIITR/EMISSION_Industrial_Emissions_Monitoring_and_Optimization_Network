@@ -2,7 +2,8 @@
 
 ## Runtime components
 
-- `emission/domain.py` validates telemetry and calculates alerts and mass rates.
+- `emission/domain.py` validates telemetry and calculates configured-threshold alerts.
+- `emission/analytics.py` performs robust per-stack anomaly screening, EWMA smoothing, descriptive trend analysis, telemetry freshness/flatline diagnostics, and pollutant mass-load estimates.
 - `emission/store.py` owns the SQLite schema, persistence, and dashboard read models.
 - `emission/server.py` exposes the HTTP API and serves static dashboard assets.
 - `emission/cli.py` validates and imports a CSV file into the local database.
@@ -15,7 +16,8 @@
 2. The domain layer validates identity, timestamp, finite numeric values, and physical input ranges.
 3. Accepted values are persisted in SQLite using parameterized SQL.
 4. Read models calculate latest-per-stack status, trend buckets, alert events, network KPIs, and review prompts.
-5. The browser retrieves JSON from the same-origin API and renders the dashboard.
+5. The analytics layer evaluates recent per-stack history (up to 10,000 records), including sample sufficiency, modified Z-scores, telemetry age, flatline signals, and pollutant mass flow.
+6. The browser retrieves JSON from the same-origin API and renders the dashboard.
 
 ## Data model
 

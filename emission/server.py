@@ -81,6 +81,20 @@ class EmissionHandler(BaseHTTPRequestHandler):
         if request.path == "/api/overview":
             self._send_json(200, self.store.overview())
             return
+        if request.path == "/api/analytics":
+            try:
+                stale_after = int(parse_qs(request.query).get("stale_after_minutes", ["90"])[0])
+                if stale_after < 1 or stale_after > 1440:
+                    raise ValueError
+            except ValueError:
+                self._send_json(400, {"error": "stale_after_minutes must be an integer from 1 to 1440."})
+                return
+            try:
+                self._send_json(200, self.store.analytics(stale_after_minutes=stale_after))
+            except Exception:
+                LOGGER.exception("Advanced analytics calculation failed")
+                self._send_json(500, {"error": "Advanced analytics are temporarily unavailable."})
+            return
         if request.path == "/api/readings":
             try:
                 limit = int(parse_qs(request.query).get("limit", ["100"])[0])

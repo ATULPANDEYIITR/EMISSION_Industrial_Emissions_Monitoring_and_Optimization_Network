@@ -31,6 +31,7 @@
       <nav class="nav">
         <a class="nav-link" href="#performance"><span class="nav-icon">◷</span> Performance</a>
         <a class="nav-link" href="#optimization"><span class="nav-icon">↗</span> Optimization</a>
+        <a class="nav-link" href="#analytics"><span class="nav-icon">◉</span> Advanced analytics</a>
         <a class="nav-link" href="#methodology"><span class="nav-icon">⌘</span> Methodology</a>
       </nav>
       <div class="sidebar-bottom">
@@ -75,7 +76,7 @@
       <section class="kpi-grid" aria-label="Key performance indicators">
         <article class="kpi-card"><div class="kpi-top"><span>MONITORED FACILITIES</span><span class="kpi-symbol">⌂</span></div><div class="kpi-value" id="kpi-facilities">—</div><div class="kpi-bottom"><span class="metric-neutral">Active sites</span><span class="kpi-caption">Across network</span></div></article>
         <article class="kpi-card"><div class="kpi-top"><span>CONNECTED STACKS</span><span class="kpi-symbol">⌁</span></div><div class="kpi-value" id="kpi-stacks">—</div><div class="kpi-bottom"><span class="metric-neutral">Reporting assets</span><span class="kpi-caption">Latest records</span></div></article>
-        <article class="kpi-card"><div class="kpi-top"><span>OPERATIONAL COMPLIANCE</span><span class="kpi-symbol">◈</span></div><div class="kpi-value" id="kpi-compliance">—<small>%</small></div><div class="kpi-bottom"><span class="metric-neutral">Configured thresholds</span><span class="kpi-caption" id="compliance-caption">Asset-level view</span></div></article>
+        <article class="kpi-card"><div class="kpi-top"><span>THRESHOLD ADHERENCE</span><span class="kpi-symbol">◈</span></div><div class="kpi-value" id="kpi-compliance">—<small>%</small></div><div class="kpi-bottom"><span class="metric-neutral">Configured thresholds</span><span class="kpi-caption" id="compliance-caption">Asset-level view</span></div></article>
         <article class="kpi-card"><div class="kpi-top"><span>ACTIVE ALERTS</span><span class="kpi-symbol alert-symbol">⚑</span></div><div class="kpi-value" id="kpi-alerts">—</div><div class="kpi-bottom"><span class="metric-alert" id="alert-caption">Monitoring signals</span><span class="kpi-caption">Latest per stack</span></div></article>
       </section>
       <section class="content-grid" id="performance">
@@ -108,6 +109,24 @@
       <section class="panel recommendation-panel" id="optimization">
         <div class="panel-heading"><div><div class="section-kicker">OPERATIONAL OPTIMIZATION</div><h2>Improvement opportunities</h2><p>Rule-based inspection prompts generated from current threshold signals</p></div><span class="recommendation-label">HUMAN REVIEW</span></div>
         <div class="recommendation-grid" id="recommendation-list"><div class="empty-alert">No recommendations generated yet.</div></div>
+      </section>
+      <section class="content-grid analytics-grid" id="analytics">
+        <article class="panel load-panel">
+          <div class="panel-heading"><div><div class="section-kicker">EMISSIONS ACCOUNTING</div><h2>Pollutant mass load</h2><p>Latest measured concentration × normalized stack flow</p></div><span class="panel-menu" aria-hidden="true">kg/h</span></div>
+          <div class="mass-load-list" id="mass-load-list"><div class="empty-alert">Calculating measured mass rates…</div></div>
+          <div class="panel-footnote"><span class="footnote-bullet"></span> Calculated rate, not a permit or annual inventory total</div>
+        </article>
+        <article class="panel diagnostics-panel">
+          <div class="panel-heading"><div><div class="section-kicker">TELEMETRY ASSURANCE</div><h2>Sensor fleet diagnostics</h2><p>Freshness, flatline and signal anomaly screening</p></div><span class="recommendation-label">EXPLAINABLE</span></div>
+          <div class="diagnostic-kpis" id="diagnostic-kpis">
+            <div class="diagnostic-kpi"><strong>—</strong><span>Fresh stacks</span></div>
+            <div class="diagnostic-kpi"><strong>—</strong><span>Stale / future</span></div>
+            <div class="diagnostic-kpi"><strong>—</strong><span>Anomalous</span></div>
+            <div class="diagnostic-kpi"><strong>—</strong><span>Quality flags</span></div>
+          </div>
+          <div class="diagnostic-list" id="diagnostic-list"><div class="empty-alert">Awaiting stack diagnostics…</div></div>
+          <div class="panel-footnote"><span class="footnote-bullet warning-bullet"></span> Needs at least eight historical observations for anomaly screening</div>
+        </article>
       </section>
       <section class="panel readings-panel" id="readings">
         <div class="panel-heading"><div><div class="section-kicker">TELEMETRY STREAM</div><h2>Latest measurements</h2><p>Most recent validated sensor records</p></div><div class="readings-actions"><span class="record-count" id="record-count">— records</span><button class="button button-quiet" id="download-csv" type="button">↓ CSV</button></div></div>

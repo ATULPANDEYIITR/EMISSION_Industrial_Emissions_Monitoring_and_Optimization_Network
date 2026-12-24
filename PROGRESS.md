@@ -2,36 +2,44 @@
 
 ## Current status
 
-The EMISSION monitoring foundation has been implemented and pushed to the default branch. The original repository state remains available on `backup-before-agent`.
+The EMISSION monitoring foundation and its advanced analytics extension are implemented on `main`. The initial repository state remains preserved on `backup-before-agent`.
 
 ## Completed
 
-- Verified GitHub admin, read, and push permissions; confirmed `main` is unprotected.
+- Verified repository administration and push access; confirmed `main` is the default, unprotected branch.
 - Preserved the initial commit `7b6f8b69af1a0a67b82aedbdef43b60da05d3f45` on `backup-before-agent`.
-- Inspected all original files, commit history, repository tree, issues, pull requests, and releases.
-- Added a standard-library Python API, SQLite persistence, CSV ingestion API and CLI, and a responsive dashboard.
-- Added a C++17 mass-emission engine and command-line calculator.
-- Added domain, API, storage, and C++ tests; CI for Python 3.11–3.13 and C++17.
-- Added `PLAN.md`, `README.md`, `CHANGELOG.md`, `.env.example`, `.gitignore`, API, architecture, operations, and security documentation.
-- Added safe empty-state handling: an empty database reports compliance as unavailable, not 100%.
-- Hardened the C++ CLI against missing and duplicate options.
+- Built standard-library Python API, SQLite persistence, CSV ingestion API and CLI, and responsive dashboard.
+- Built C++17 mass-emission-rate library and command-line calculator.
+- Added domain validation, API integration, storage, C++ tests, and GitHub Actions CI.
+- Added `PLAN.md`, `README.md`, `CHANGELOG.md`, `.env.example`, `.gitignore`, API, architecture, operations and security documentation.
+- Added advanced per-stack analytics: modified Z-score anomaly screening, EWMA smoothing, descriptive short-window trend direction, stale/future telemetry detection, flatline checks and kg/h pollutant mass-load calculations.
+- Exposed `GET /api/analytics?stale_after_minutes=90` with a bounded 10,000-row history window and explicit truncation metadata.
+- Added fleet diagnostics and mass-load panels to the dashboard.
+- Kept decision-support outputs separate from statutory compliance conclusions and automatic equipment controls.
 
-## Verification evidence
+## Verification
 
-- Python 3.13: 18 tests pass with `ResourceWarning` treated as an error.
-- C++17: CMake Release configure/build succeeds; CTest reports 1/1 passed.
+- Local Python 3.13: 29 tests passed, including analytics anomaly, mass-load, freshness, flatline, future-time, trend, API and prior platform cases.
+- JavaScript syntax check: `node --check web/assets/app.js` passed.
+- C++17: CMake Release configure/build succeeded; CTest passed 1/1.
 - C++ CLI smoke test: 50 mg/Nm³ at 100,000 Nm³/h returns 5.0000 kg/h.
-- C++ CLI validation smoke test: duplicate options are rejected.
-- Live server smoke test: `/api/health` and dashboard return HTTP 200; demo overview contains 3 facilities, 6 stacks, 144 readings, 7 alerts, 4 human-review prompts, and 24 trend buckets.
-- A clean source-directory copy passed the tests and build. A fresh Git clone could not be run because the execution shell could not resolve `github.com`; this is not represented as a fresh-clone verification.
-- GitHub Actions is configured and has been triggered by pushes. The hosted workflow result must be checked in [Actions](https://github.com/ATULPANDEYIITR/EMISSION_Industrial_Emissions_Monitoring_and_Optimization_Network/actions); a queued run is not a passing run.
+- Previous hosted CI run for the initial platform completed successfully. The current advanced-release workflow must be inspected after this push.
+- Fresh Git clone is not available from the execution shell because `github.com` DNS resolution is blocked. No fresh-clone claim is made.
 
-## Decisions and remaining work
+## Analytics methodology and limitations
 
-- Runtime uses only the Python standard library.
-- Default service bind is `127.0.0.1`; it is not intended for direct public exposure.
-- Shipped thresholds and telemetry are demonstrations, not legal or regulatory limits.
-- Site authentication, TLS termination, real sensor gateways, calibration provenance, alert delivery, retention, and disaster recovery remain deployment-specific work.
-- No cloud credentials or deployment configuration were available; no hosted service was provisioned.
-- The GitHub connector exposes branch creation and updates but no tag-creation action. The backup branch is in place; a release tag remains pending.
-- Repository visibility and licensing were not changed.
+- Modified Z-score uses the preceding 8–24 values; absolute score >= 3.5 is an anomaly candidate.
+- EWMA uses alpha 0.30.
+- Trend slope uses up to six recent observations and is descriptive, not a forecast.
+- Stale telemetry defaults to 90 minutes and is configurable per analytics request.
+- Mass rates sum each stack's latest measured concentration × normalized flow / 1,000,000.
+- The analytics lookback is bounded to the latest 10,000 readings. Truncation is surfaced in the response.
+- Demonstration telemetry and alert thresholds are not legal limits or compliance evidence.
+
+## Remaining work
+
+- Confirm GitHub Actions status for the newest commit.
+- Real sensor identity/authentication, calibration metadata, network authorization, audit trail and notification delivery are still deployment-specific.
+- No cloud host or credentials were supplied; no cloud deployment was provisioned.
+- The GitHub connector cannot create a tag; release tagging remains pending.
+- Repository visibility and licensing remain unchanged.

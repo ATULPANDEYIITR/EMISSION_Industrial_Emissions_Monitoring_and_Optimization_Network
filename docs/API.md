@@ -23,6 +23,12 @@ Returns:
 - `pollutants`: latest per-stack average for NOₓ, SO₂, and PM2.5.
 - `thresholds`: active operational configuration.
 
+## Advanced analytics
+
+`GET /api/analytics?stale_after_minutes=90`
+
+Returns per-stack telemetry assurance and measured mass-load estimates. The stale window must be 1–1,440 minutes (default 90). The result includes freshness, stale/future assets, quality flags, per-metric Modified Z-scores, EWMA, descriptive trends, and pollutant mass-rate estimates. At least eight prior observations are required to screen for anomalies. The analytics history is bounded to the latest 10,000 records, with truncation metadata. See [analytics methodology](ANALYTICS.md).
+
 ## Readings
 
 `GET /api/readings?limit=100`
