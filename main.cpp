@@ -40,17 +40,29 @@ int main(int argc, char** argv) {
         double concentration = 0.0;
         double flow = 0.0;
         double limit = 0.0;
+        bool has_concentration = false;
+        bool has_flow = false;
+        bool has_limit = false;
         for (int index = 1; index < argc; index += 2) {
             const std::string option(argv[index]);
             if (option == "--concentration") {
+                if (has_concentration) throw std::invalid_argument("Duplicate --concentration option");
                 concentration = parse_number(argv[index + 1], "concentration");
+                has_concentration = true;
             } else if (option == "--flow") {
+                if (has_flow) throw std::invalid_argument("Duplicate --flow option");
                 flow = parse_number(argv[index + 1], "flow");
+                has_flow = true;
             } else if (option == "--limit") {
+                if (has_limit) throw std::invalid_argument("Duplicate --limit option");
                 limit = parse_number(argv[index + 1], "limit");
+                has_limit = true;
             } else {
                 throw std::invalid_argument("Unknown option: " + option);
             }
+        }
+        if (!has_concentration || !has_flow || !has_limit) {
+            throw std::invalid_argument("Provide --concentration, --flow, and --limit exactly once");
         }
         const auto result = emission::assess(concentration, flow, limit);
         std::cout << std::fixed << std::setprecision(4)

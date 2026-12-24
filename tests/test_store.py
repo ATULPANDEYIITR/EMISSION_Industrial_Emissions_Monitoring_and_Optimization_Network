@@ -28,6 +28,11 @@ class StoreTests(unittest.TestCase):
             self.assertGreater(summary["kpis"]["active_alerts"], 0)
             self.assertGreater(len(summary["recommendations"]), 0)
 
+    def test_empty_store_has_no_compliance_percentage(self):
+        with tempfile.TemporaryDirectory() as directory:
+            store = EmissionStore(Path(directory) / "empty.db", seed_demo_data=False)
+            self.assertIsNone(store.overview()["kpis"]["compliance_rate"])
+
     def test_read_limit_is_bounded(self):
         with tempfile.TemporaryDirectory() as directory:
             store = EmissionStore(Path(directory) / "limit.db", seed_demo_data=False)

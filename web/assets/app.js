@@ -26,7 +26,7 @@
     const k = data.kpis;
     text("#kpi-facilities", fmt(k.facilities));
     text("#kpi-stacks", fmt(k.stacks));
-    $("#kpi-compliance").innerHTML = fmt(k.compliance_rate, 1) + "<small>%</small>";
+    $("#kpi-compliance").innerHTML = k.stacks ? fmt(k.compliance_rate, 1) + "<small>%</small>" : "—<small>%</small>";
     text("#kpi-alerts", fmt(k.active_alerts));
     text("#nav-alert-count", fmt(k.active_alerts));
     text("#alert-caption", k.active_alerts ? "Threshold events detected" : "No current threshold events");

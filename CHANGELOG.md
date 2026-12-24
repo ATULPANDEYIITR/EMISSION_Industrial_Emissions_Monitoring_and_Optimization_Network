@@ -2,7 +2,7 @@
 
 All notable project changes are recorded here.
 
-## [1.0.0] - 2026-12-24
+## [Unreleased]
 
 ### Added
 - Local-first Python HTTP API with SQLite telemetry persistence.

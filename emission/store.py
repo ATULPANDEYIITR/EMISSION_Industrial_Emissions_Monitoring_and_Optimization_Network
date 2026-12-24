@@ -267,7 +267,7 @@ class EmissionStore:
                 "facilities": len(facilities),
                 "stacks": total_assets,
                 "readings_24h": recent_count,
-                "compliance_rate": round(100 * compliant_assets / total_assets, 1) if total_assets else 100.0,
+                "compliance_rate": round(100 * compliant_assets / total_assets, 1) if total_assets else None,
                 "avg_co2_ppm": avg_co2,
                 "active_alerts": len(recent_alerts),
             },
