@@ -21,6 +21,8 @@ The EMISSION monitoring foundation and its advanced analytics extension are impl
 
 - Local Python 3.13: 29 tests passed, including analytics anomaly, mass-load, freshness, flatline, future-time, trend, API and prior platform cases.
 - JavaScript syntax check: `node --check web/assets/app.js` passed.
+- Dashboard asset validation: both local HTML asset references resolved; the dashboard integration test verifies the advanced analytics panel is served.
+- CI now runs strict Python resource-warning checks and a Node 20 dashboard validation job.
 - C++17: CMake Release configure/build succeeded; CTest passed 1/1.
 - C++ CLI smoke test: 50 mg/Nm³ at 100,000 Nm³/h returns 5.0000 kg/h.
 - Previous hosted CI run for the initial platform completed successfully. The current advanced-release workflow must be inspected after this push.

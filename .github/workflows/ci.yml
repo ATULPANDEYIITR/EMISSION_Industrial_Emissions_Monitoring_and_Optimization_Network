@@ -24,7 +24,7 @@ jobs:
         with:
           python-version: ${{ matrix.python-version }}
       - name: Run standard-library test suite
-        run: python -m unittest discover -s tests -v
+        run: python -W error::ResourceWarning -m unittest discover -s tests -v
       - name: Verify Python module compilation
         run: python -m compileall -q emission tests main.py
 
@@ -39,3 +39,39 @@ jobs:
         run: cmake --build build --parallel 2
       - name: Test
         run: ctest --test-dir build --output-on-failure
+
+  web:
+    name: Dashboard asset validation
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - name: Validate dashboard JavaScript syntax
+        run: node --check web/assets/app.js
+      - name: Validate local asset references
+        run: |
+          python3 - <<'PY'
+          from html.parser import HTMLParser
+          from pathlib import Path
+
+          class AssetParser(HTMLParser):
+              def __init__(self):
+                  super().__init__()
+                  self.assets = []
+              def handle_starttag(self, tag, attrs):
+                  values = dict(attrs)
+                  if tag == "script" and values.get("src"):
+                      self.assets.append(values["src"])
+                  if tag == "link" and values.get("rel") == "stylesheet":
+                      self.assets.append(values.get("href", ""))
+
+          parser = AssetParser()
+          parser.feed(Path("web/index.html").read_text(encoding="utf-8"))
+          missing = [asset for asset in parser.assets
+                     if asset.startswith("/assets/") and not Path("web", asset.lstrip("/")).is_file()]
+          if missing:
+              raise SystemExit(f"Missing dashboard assets: {missing}")
+          print(f"Validated {len(parser.assets)} local asset references.")
+          PY

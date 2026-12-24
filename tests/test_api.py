@@ -79,7 +79,11 @@ class ApiTests(unittest.TestCase):
 
     def test_dashboard_serves_static_html(self):
         with urlopen(self.base + "/", timeout=3) as response:
-            self.assertEqual(response.status, 200); self.assertIn(b"Industrial Intelligence", response.read())
+            self.assertEqual(response.status, 200)
+            body = response.read()
+            self.assertIn(b"Industrial Intelligence", body)
+            self.assertIn(b"Pollutant mass load", body)
+            self.assertIn(b"Advanced analytics", body)
 
     def test_invalid_reading_limit_returns_400(self):
         with self.assertRaises(HTTPError) as error: urlopen(self.base + "/api/readings?limit=0", timeout=3)

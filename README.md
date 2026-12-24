@@ -10,6 +10,8 @@ EMISSION is a local-first industrial stack-monitoring foundation. It validates i
 - Python HTTP API for health, overview, readings, individual measurements, and CSV ingestion.
 - Strict validation for required fields, facility/stack identity, timestamps, finite numeric values, physical ranges, request size, and CSV batch size.
 - Indexed SQLite persistence and dashboard read models for facilities, stacks, hourly trends, and latest threshold alerts.
+- Advanced per-stack diagnostics using robust Modified Z-scores, EWMA smoothing, descriptive trends, telemetry freshness and sensor flatline screening.
+- NOₓ, SO₂ and PM2.5 mass-load estimates in kg/h from measured concentrations and normalized stack flow.
 - Rule-based inspection recommendations tied to active signals. Recommendations are informational and require human review.
 - Responsive dashboard with KPI cards, pollutant trend chart, facility table, alerts, latest readings, CSV export, and JSON report export.
 - CSV import command with validate-only mode.
