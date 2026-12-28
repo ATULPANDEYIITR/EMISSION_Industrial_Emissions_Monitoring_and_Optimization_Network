@@ -8,6 +8,7 @@ All notable project changes are recorded here.
 - Transactional ingestion audit trail with canonical SHA-256 payload digests and chained event hashes.
 - Bounded audit-event retrieval, audit-chain verification, and SQLite readiness/schema metadata in the health endpoint.
 - Additive SQLite schema version 2 initialization that preserves existing readings.
+- Process-local sliding-window request throttling with bounded client state, configurable request budgets and HTTP 429 Retry-After responses.
 
 ### Added
 - Advanced per-stack analytics: robust modified-Z anomaly screening, EWMA smoothing, descriptive trends, stale/future and flatline diagnostics.

@@ -11,6 +11,7 @@ EMISSION is a local-first industrial stack-monitoring foundation. It validates i
 - Strict validation for required fields, facility/stack identity, timestamps, finite numeric values, physical ranges, request size, and CSV batch size.
 - Indexed SQLite persistence and dashboard read models for facilities, stacks, hourly trends, and latest threshold alerts.
 - Transactional ingestion audit records with SHA-256 payload digests, chained event hashes, and integrity verification.
+- Bounded in-process sliding-window request throttling with HTTP 429 and Retry-After responses.
 - Advanced per-stack diagnostics using robust Modified Z-scores, EWMA smoothing, descriptive trends, telemetry freshness and sensor flatline screening.
 - NOₓ, SO₂ and PM2.5 mass-load estimates in kg/h from measured concentrations and normalized stack flow.
 - Rule-based inspection recommendations tied to active signals. Recommendations are informational and require human review.
@@ -67,6 +68,7 @@ The app reads process environment variables. `.env.example` documents configurat
 | `SEED_DEMO_DATA` | `true` | Seed an empty database with labelled sample readings |
 | `THRESHOLDS_PATH` | `config/emission_thresholds.json` | Operational alert settings |
 | `LOG_LEVEL` | `INFO` | Server log level |
+| `RATE_LIMIT_REQUESTS_PER_MINUTE` | `120` | Maximum requests per observed client IP in a 60-second window |
 
 Edit `config/emission_thresholds.json` or set `THRESHOLDS_PATH` to a site-approved configuration. Thresholds must be positive numbers. The supplied values are examples only.
 
@@ -120,7 +122,7 @@ GitHub Actions runs Python 3.11, 3.12, and 3.13, plus a C++17 build and CTest.
 
 ## Deployment and security
 
-The default is a local single-node service bound to `127.0.0.1`. The included server does not provide authentication, TLS, RBAC, or rate limiting. Do not expose it directly to the public internet. Before network deployment, use an authenticated TLS reverse proxy, firewall allow-lists, service credentials, monitoring, backups, and an approved sensor gateway. See [Security](SECURITY.md) and [Operations](docs/OPERATIONS.md). No cloud infrastructure or paid service is provisioned by this repository.
+The default is a local single-node service bound to `127.0.0.1`. The included server does not provide authentication, TLS or RBAC. Its process-local rate limiter is a basic single-node safeguard, not a substitute for gateway security. Do not expose it directly to the public internet. Before network deployment, use an authenticated TLS reverse proxy, firewall allow-lists, service credentials, monitoring, backups, and an approved sensor gateway. See [Security](SECURITY.md) and [Operations](docs/OPERATIONS.md). No cloud infrastructure or paid service is provisioned by this repository.
 
 ## Documentation
 

@@ -68,6 +68,10 @@ Body:
 
 The CSV header must include all required measurement columns. The entire batch is validated before insertion. Maximum payload is 1 MB and maximum batch size is 500 rows.
 
+## Request throttling
+
+GET and POST requests are throttled per client address by a process-local sliding window. The default limit is 120 requests per 60 seconds and is configured by `RATE_LIMIT_REQUESTS_PER_MINUTE`. A rejected request returns `429 Too Many Requests`, a JSON `retry_after_seconds` value and the standard `Retry-After` header. The limiter is intentionally single-process and is not a replacement for a gateway, authentication or a shared distributed rate limiter.
+
 ## Status codes
 
 - `200`: successful read
@@ -75,6 +79,7 @@ The CSV header must include all required measurement columns. The entire batch i
 - `400`: invalid body, field, timestamp, query parameter, or CSV
 - `404`: unknown route or asset
 - `413`: request body too large
+- `429`: request rate limit exceeded; inspect the `Retry-After` header
 - `500`: unexpected storage or server error
 
 Internal exception details are logged server-side and are not returned to clients.
