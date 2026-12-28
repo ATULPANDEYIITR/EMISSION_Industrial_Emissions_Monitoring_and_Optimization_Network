@@ -8,7 +8,15 @@ All request and response bodies use UTF-8 JSON, except the CSV text nested in th
 
 `GET /api/health`
 
-Returns service status and version.
+Returns service status, SQLite readiness, runtime SQLite version and database schema version. A storage readiness failure returns `503 Service Unavailable`.
+
+## Ingestion audit
+
+- `GET /api/audit?limit=50` returns the latest 1–200 audit events. The response includes event timestamp, type, record count, payload digest, previous hash and event hash.
+- `GET /api/audit/verify` verifies the complete chain from the genesis marker and reports the first invalid event, if found.
+- A successful single-reading write or CSV batch write is audited in the same SQLite transaction as the measurement insert. Rejected writes do not create events.
+
+The SHA-256 chain is tamper-evident, not tamper-proof. A database administrator able to rewrite the full database can recompute it. Production evidence requires an external immutable or access-controlled audit sink and independent hash anchoring.
 
 ## Overview
 
@@ -60,6 +68,10 @@ Body:
 
 The CSV header must include all required measurement columns. The entire batch is validated before insertion. Maximum payload is 1 MB and maximum batch size is 500 rows.
 
+## Request throttling
+
+GET and POST requests are throttled per client address by a process-local sliding window. The default limit is 120 requests per 60 seconds and is configured by `RATE_LIMIT_REQUESTS_PER_MINUTE`. A rejected request returns `429 Too Many Requests`, a JSON `retry_after_seconds` value and the standard `Retry-After` header. The limiter is intentionally single-process and is not a replacement for a gateway, authentication or a shared distributed rate limiter.
+
 ## Status codes
 
 - `200`: successful read
@@ -67,6 +79,7 @@ The CSV header must include all required measurement columns. The entire batch i
 - `400`: invalid body, field, timestamp, query parameter, or CSV
 - `404`: unknown route or asset
 - `413`: request body too large
+- `429`: request rate limit exceeded; inspect the `Retry-After` header
 - `500`: unexpected storage or server error
 
 Internal exception details are logged server-side and are not returned to clients.

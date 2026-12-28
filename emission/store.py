@@ -10,6 +10,7 @@ from contextlib import closing
 import math
 from typing import Any
 
+from .audit import GENESIS_HASH, event_hash, payload_digest
 from .domain import DEFAULT_THRESHOLDS, assess_reading, utc_now
 
 
@@ -53,6 +54,11 @@ class EmissionStore:
     def _initialize(self) -> None:
         with closing(self._connect()) as connection:
             with connection:
+                current_version = int(connection.execute("PRAGMA user_version").fetchone()[0])
+                if current_version > 2:
+                    raise RuntimeError(
+                        f"Database schema version {current_version} is newer than this application supports."
+                    )
                 connection.execute("PRAGMA journal_mode = WAL")
                 connection.execute(
                     """
@@ -78,6 +84,35 @@ class EmissionStore:
                 connection.execute(
                     "CREATE INDEX IF NOT EXISTS idx_readings_asset ON readings(facility_id, stack_id, observed_at DESC)"
                 )
+                connection.execute(
+                    """
+                    CREATE TABLE IF NOT EXISTS ingestion_audit (
+                        id INTEGER PRIMARY KEY AUTOINCREMENT,
+                        occurred_at TEXT NOT NULL,
+                        event_type TEXT NOT NULL,
+                        record_count INTEGER NOT NULL CHECK(record_count > 0),
+                        payload_sha256 TEXT NOT NULL,
+                        previous_hash TEXT NOT NULL,
+                        event_hash TEXT NOT NULL
+                    )
+                    """
+                )
+                connection.execute(
+                    "CREATE INDEX IF NOT EXISTS idx_ingestion_audit_occurred "
+                    "ON ingestion_audit(occurred_at DESC, id DESC)"
+                )
+                connection.execute("PRAGMA user_version = 2")
+
+    def schema_version(self) -> int:
+        with closing(self._connect()) as connection:
+            return int(connection.execute("PRAGMA user_version").fetchone()[0])
+
+    def database_health(self) -> dict[str, Any]:
+        """Probe SQLite availability and report non-sensitive runtime metadata."""
+        with closing(self._connect()) as connection:
+            connection.execute("SELECT 1").fetchone()
+            version = int(connection.execute("PRAGMA user_version").fetchone()[0])
+        return {"status": "ok", "schema_version": version, "sqlite_version": sqlite3.sqlite_version}
 
     def count_readings(self) -> int:
         with closing(self._connect()) as connection:
@@ -88,6 +123,78 @@ class EmissionStore:
             return int(connection.execute(
                 "SELECT COUNT(*) FROM readings WHERE observed_at >= ?", (since_iso,)
             ).fetchone()[0])
+
+    @staticmethod
+    def _append_audit_event(connection: sqlite3.Connection, event_type: str, readings: list[dict[str, Any]]) -> int:
+        """Append one audit event in the same transaction as its measurement writes."""
+        if not readings:
+            return 0
+        previous_row = connection.execute(
+            "SELECT event_hash FROM ingestion_audit ORDER BY id DESC LIMIT 1"
+        ).fetchone()
+        previous_hash = previous_row["event_hash"] if previous_row else GENESIS_HASH
+        occurred_at = utc_now().isoformat(timespec="seconds")
+        record_count = len(readings)
+        digest = payload_digest(readings)
+        cursor = connection.execute(
+            """INSERT INTO ingestion_audit (
+                occurred_at, event_type, record_count, payload_sha256, previous_hash, event_hash
+            ) VALUES (?, ?, ?, ?, ?, ?)""",
+            (occurred_at, event_type, record_count, digest, previous_hash, ""),
+        )
+        event = {
+            "id": int(cursor.lastrowid), "occurred_at": occurred_at,
+            "event_type": event_type, "record_count": record_count,
+            "payload_sha256": digest, "previous_hash": previous_hash,
+        }
+        calculated_hash = event_hash(event)
+        connection.execute(
+            "UPDATE ingestion_audit SET event_hash = ? WHERE id = ?",
+            (calculated_hash, cursor.lastrowid),
+        )
+        return int(cursor.lastrowid)
+
+    def count_audit_events(self) -> int:
+        with closing(self._connect()) as connection:
+            return int(connection.execute("SELECT COUNT(*) FROM ingestion_audit").fetchone()[0])
+
+    def list_audit_events(self, limit: int = 50) -> list[dict[str, Any]]:
+        if isinstance(limit, bool) or int(limit) < 1 or int(limit) > 200:
+            raise ValueError("Audit event limit must be an integer from 1 to 200.")
+        with closing(self._connect()) as connection:
+            rows = connection.execute(
+                """SELECT id, occurred_at, event_type, record_count, payload_sha256,
+                          previous_hash, event_hash FROM ingestion_audit
+                   ORDER BY id DESC LIMIT ?""", (int(limit),)
+            ).fetchall()
+        return [dict(row) for row in rows]
+
+    def verify_audit_chain(self) -> dict[str, Any]:
+        """Verify the complete event chain from its genesis marker."""
+        import hmac
+        expected_previous = GENESIS_HASH
+        checked = 0
+        with closing(self._connect()) as connection:
+            cursor = connection.execute(
+                """SELECT id, occurred_at, event_type, record_count, payload_sha256,
+                          previous_hash, event_hash FROM ingestion_audit ORDER BY id ASC"""
+            )
+            for row in cursor:
+                event = dict(row)
+                if event["previous_hash"] != expected_previous:
+                    return {"valid": False, "events_checked": checked,
+                            "first_invalid_event_id": event["id"],
+                            "reason": "previous_hash_mismatch",
+                            "latest_verified_hash": expected_previous}
+                calculated = event_hash(event)
+                if not hmac.compare_digest(str(event["event_hash"]), calculated):
+                    return {"valid": False, "events_checked": checked,
+                            "first_invalid_event_id": event["id"],
+                            "reason": "event_hash_mismatch",
+                            "latest_verified_hash": expected_previous}
+                expected_previous = str(event["event_hash"])
+                checked += 1
+        return {"valid": True, "events_checked": checked, "latest_verified_hash": expected_previous}
 
     def insert_readings(self, readings: list[dict[str, Any]]) -> int:
         if not readings:
@@ -103,6 +210,7 @@ class EmissionStore:
         with closing(self._connect()) as connection:
             with connection:
                 connection.executemany(sql, values)
+                self._append_audit_event(connection, "measurements.batch_ingested", readings)
         return len(readings)
 
     def insert_reading(self, reading: dict[str, Any]) -> dict[str, Any]:
@@ -120,6 +228,7 @@ class EmissionStore:
                 row = connection.execute(
                     "SELECT * FROM readings WHERE id = ?", (cursor.lastrowid,)
                 ).fetchone()
+                self._append_audit_event(connection, "measurement.ingested", [reading])
         return dict(row)
 
     def list_readings(self, limit: int = 100) -> list[dict[str, Any]]:

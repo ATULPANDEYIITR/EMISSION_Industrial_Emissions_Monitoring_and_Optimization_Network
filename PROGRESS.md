@@ -2,46 +2,54 @@
 
 ## Current status
 
-The EMISSION monitoring foundation and its advanced analytics extension are implemented on `main`. The initial repository state remains preserved on `backup-before-agent`.
+The existing EMISSION platform remains intact on `main`. Current additional engineering is isolated on `feat/auditability-operational-governance` and is proposed in [draft PR #1](https://github.com/ATULPANDEYIITR/EMISSION_Industrial_Emissions_Monitoring_and_Optimization_Network/pull/1). No PR has been merged.
 
-## Completed
+The original repository state remains available on `backup-before-agent`.
 
-- Verified repository administration and push access; confirmed `main` is the default, unprotected branch.
-- Preserved the initial commit `7b6f8b69af1a0a67b82aedbdef43b60da05d3f45` on `backup-before-agent`.
-- Built standard-library Python API, SQLite persistence, CSV ingestion API and CLI, and responsive dashboard.
-- Built C++17 mass-emission-rate library and command-line calculator.
-- Added domain validation, API integration, storage, C++ tests, and GitHub Actions CI.
-- Added `PLAN.md`, `README.md`, `CHANGELOG.md`, `.env.example`, `.gitignore`, API, architecture, operations and security documentation.
-- Added advanced per-stack analytics: modified Z-score anomaly screening, EWMA smoothing, descriptive short-window trend direction, stale/future telemetry detection, flatline checks and kg/h pollutant mass-load calculations.
-- Exposed `GET /api/analytics?stale_after_minutes=90` with a bounded 10,000-row history window and explicit truncation metadata.
-- Added fleet diagnostics and mass-load panels to the dashboard.
-- Kept decision-support outputs separate from statutory compliance conclusions and automatic equipment controls.
+## Completed on the existing platform
+
+- Dependency-free Python HTTP API, SQLite persistence, CSV ingestion API and CLI, and responsive browser dashboard.
+- Standalone C++17 mass-emission calculator.
+- Domain validation, API, storage and analytics tests.
+- CI for Python 3.11–3.13, C++17/CTest, JavaScript syntax and local dashboard asset validation.
+- Advanced per-stack analytics: Modified Z-score screening, EWMA smoothing, descriptive trend direction, freshness/future timestamp screening, flatline checks and mass-load estimates.
+- Repository assessment and a prioritized 24-item engineering roadmap in `docs/ASSESSMENT.md` and `docs/ROADMAP.md`.
+
+## New development on the feature branch
+
+### Ingestion auditability and database lifecycle
+- Added `emission/audit.py` for canonical JSON serialization and SHA-256 payload/event hashing.
+- Added an `ingestion_audit` table with chained event hashes and indexes.
+- Added additive SQLite schema version 2 initialization using `PRAGMA user_version`. Existing readings are preserved.
+- Single-reading and batch ingestion append audit events in the same SQLite transaction as the measurements.
+- Added `GET /api/audit`, `GET /api/audit/verify`, and database readiness/schema metadata in `GET /api/health`.
+- Added unit/API tests for single and batch events, hash tampering, migration preservation, event linkage and transaction rollback.
+
+### Request protection
+- Added `emission/security.py` with a bounded in-process sliding-window limiter.
+- GET and POST requests are rate limited per observed client IP; rejected requests receive HTTP 429 and `Retry-After`.
+- Added `RATE_LIMIT_REQUESTS_PER_MINUTE` configuration (default 120 per 60 seconds).
+- Added limiter unit tests and an HTTP 429 integration test.
+- Documented the single-process limitation and why it does not replace an authenticated gateway or distributed limiter.
 
 ## Verification
 
-- Local Python 3.13: 29 tests passed, including analytics anomaly, mass-load, freshness, flatline, future-time, trend, API and prior platform cases.
-- JavaScript syntax check: `node --check web/assets/app.js` passed.
-- Dashboard asset validation: both local HTML asset references resolved; the dashboard integration test verifies the advanced analytics panel is served.
-- CI now runs strict Python resource-warning checks and a Node 20 dashboard validation job.
-- C++17: CMake Release configure/build succeeded; CTest passed 1/1.
-- C++ CLI smoke test: 50 mg/Nm³ at 100,000 Nm³/h returns 5.0000 kg/h.
-- Previous hosted CI run for the initial platform completed successfully. The current advanced-release workflow must be inspected after this push.
-- Fresh Git clone is not available from the execution shell because `github.com` DNS resolution is blocked. No fresh-clone claim is made.
+- GitHub Actions run [#5](https://github.com/ATULPANDEYIITR/EMISSION_Industrial_Emissions_Monitoring_and_Optimization_Network/actions/runs/52221524951) completed successfully on commit `08f8cd26`. All five jobs passed: Python 3.11, Python 3.12, Python 3.13, C++17 build/CTest, and dashboard asset validation. This revision included the initial audit implementation and its initial tests.
+- GitHub Actions run [#14](https://github.com/ATULPANDEYIITR/EMISSION_Industrial_Emissions_Monitoring_and_Optimization_Network/actions/runs/52221958609) targets current commit `7ddb2b27`. Its jobs were queued at the time this progress file was written; the rate limiter and the latest audit rollback/linkage tests are therefore not yet represented as passing.
+- A fresh local Git clone was attempted but the execution environment could not resolve `github.com`. No new local test/build claim is made for the current head.
+- Previous repository verification recorded Python 3.13: 29 tests passed; JavaScript syntax check passed; CMake Release build succeeded; CTest passed 1/1; and the C++ CLI smoke test returned 5.0000 kg/h. These are prior verification results, not a rerun against the current feature branch head.
 
-## Analytics methodology and limitations
+## Audit and analytics limitations
 
-- Modified Z-score uses the preceding 8–24 values; absolute score >= 3.5 is an anomaly candidate.
-- EWMA uses alpha 0.30.
-- Trend slope uses up to six recent observations and is descriptive, not a forecast.
-- Stale telemetry defaults to 90 minutes and is configurable per analytics request.
-- Mass rates sum each stack's latest measured concentration × normalized flow / 1,000,000.
-- The analytics lookback is bounded to the latest 10,000 readings. Truncation is surfaced in the response.
-- Demonstration telemetry and alert thresholds are not legal limits or compliance evidence.
+- Audit payloads and event hashes provide tamper evidence, not tamper-proof storage. An administrator able to rewrite the full SQLite file can recompute the chain. Evidentiary deployment needs independent external hash anchoring or an immutable audit sink.
+- The request limiter is process-local, keyed by the peer address observed by the server, and does not share counters between workers. It does not implement identity, authentication or authorization.
+- Modified Z-score requires historical samples; the current analytics lookback is bounded to the latest 10,000 readings and surfaces truncation.
+- Demonstration telemetry and configured thresholds are not statutory limits, permits or compliance determinations.
 
 ## Remaining work
 
-- Confirm GitHub Actions status for the newest commit.
-- Real sensor identity/authentication, calibration metadata, network authorization, audit trail and notification delivery are still deployment-specific.
-- No cloud host or credentials were supplied; no cloud deployment was provisioned.
-- The GitHub connector cannot create a tag; release tagging remains pending.
-- Repository visibility and licensing remain unchanged.
+- Confirm the latest GitHub Actions result for the current branch head and fix any failures.
+- Authentication, RBAC, authenticated sensor identity, calibration metadata and provenance are still deployment-specific.
+- Persisted alert acknowledgement/resolution, idempotent ingestion, cursor pagination, PostgreSQL support, retention/archival, notifications and scheduled reporting remain on the roadmap.
+- Production TLS termination, external immutable audit anchoring, backup/restore exercises, monitoring and deployment to a dedicated host have not been provisioned.
+- No production host credentials or secrets were supplied; no cloud deployment was performed.
