@@ -11,6 +11,7 @@ import io
 from urllib.parse import urlparse, parse_qs
 
 from . import __version__
+from .security import SlidingWindowRateLimiter
 from .domain import ValidationError, normalize_reading
 from .store import EmissionStore
 
@@ -37,7 +38,10 @@ class EmissionHandler(BaseHTTPRequestHandler):
     def log_message(self, fmt: str, *args: object) -> None:
         LOGGER.info("%s - %s", self.address_string(), fmt % args)
 
-    def _send(self, status: int, body: bytes, content_type: str) -> None:
+    def _send(
+        self, status: int, body: bytes, content_type: str,
+        headers: dict[str, str] | None = None,
+    ) -> None:
         self.send_response(status)
         self.send_header("Content-Type", content_type)
         self.send_header("Content-Length", str(len(body)))
@@ -45,11 +49,29 @@ class EmissionHandler(BaseHTTPRequestHandler):
         self.send_header("Referrer-Policy", "no-referrer")
         self.send_header("Cache-Control", "no-store" if content_type.startswith("application/json") else "public, max-age=300")
         self.send_header("Content-Security-Policy", "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'")
+        for name, value in (headers or {}).items():
+            self.send_header(name, value)
         self.end_headers()
         self.wfile.write(body)
 
-    def _send_json(self, status: int, value: object) -> None:
-        self._send(status, _json_bytes(value), "application/json; charset=utf-8")
+    def _send_json(
+        self, status: int, value: object, headers: dict[str, str] | None = None
+    ) -> None:
+        self._send(status, _json_bytes(value), "application/json; charset=utf-8", headers)
+
+    def _enforce_rate_limit(self) -> bool:
+        limiter = getattr(self.server, "rate_limiter", None)
+        if limiter is None:
+            return True
+        allowed, retry_after = limiter.allow(self.client_address[0])
+        if not allowed:
+            self._send_json(
+                429,
+                {"error": "Request rate limit exceeded.", "retry_after_seconds": retry_after},
+                headers={"Retry-After": str(retry_after)},
+            )
+            return False
+        return True
 
     def _read_json(self) -> object:
         raw_length = self.headers.get("Content-Length", "0")
@@ -74,6 +96,8 @@ class EmissionHandler(BaseHTTPRequestHandler):
         self.end_headers()
 
     def do_GET(self) -> None:
+        if not self._enforce_rate_limit():
+            return
         request = urlparse(self.path)
         if request.path == "/api/health":
             try:
@@ -172,6 +196,8 @@ class EmissionHandler(BaseHTTPRequestHandler):
         self._send(200, candidate.read_bytes(), content_types.get(candidate.suffix, "application/octet-stream"))
 
     def do_POST(self) -> None:
+        if not self._enforce_rate_limit():
+            return
         request = urlparse(self.path)
         if request.path == "/api/readings":
             try:
@@ -232,12 +258,24 @@ class EmissionHTTPServer(ThreadingHTTPServer):
     allow_reuse_address = True
 
 
-def create_server(host: str | None = None, port: int | None = None, database_path: str | None = None) -> EmissionHTTPServer:
+def create_server(
+    host: str | None = None,
+    port: int | None = None,
+    database_path: str | None = None,
+    rate_limit_requests_per_minute: int | None = None,
+) -> EmissionHTTPServer:
     bind_host = host or os.getenv("APP_HOST", "127.0.0.1")
     bind_port = port if port is not None else int(os.getenv("APP_PORT", "8080"))
     db_path = database_path or os.getenv("DATABASE_PATH", str(ROOT / "data" / "emission.db"))
     if not 0 <= bind_port <= 65535:
         raise ValueError("APP_PORT must be between 0 and 65535.")
+    rate_limit = (
+        int(os.getenv("RATE_LIMIT_REQUESTS_PER_MINUTE", "120"))
+        if rate_limit_requests_per_minute is None
+        else rate_limit_requests_per_minute
+    )
+    if isinstance(rate_limit, bool) or not isinstance(rate_limit, int) or rate_limit < 1:
+        raise ValueError("RATE_LIMIT_REQUESTS_PER_MINUTE must be a positive integer.")
     store = EmissionStore(
         db_path,
         thresholds_path=os.getenv("THRESHOLDS_PATH", str(CONFIG_PATH)),
@@ -245,6 +283,7 @@ def create_server(host: str | None = None, port: int | None = None, database_pat
     )
     server = EmissionHTTPServer((bind_host, bind_port), EmissionHandler)
     server.store = store  # type: ignore[attr-defined]
+    server.rate_limiter = SlidingWindowRateLimiter(rate_limit)  # type: ignore[attr-defined]
     return server
 
 

@@ -57,6 +57,27 @@ class ApiTests(unittest.TestCase):
             urlopen(self.base + "/api/audit?limit=201", timeout=3)
         self.assertEqual(error.exception.code, 400)
 
+    def test_request_rate_limit_returns_429_and_retry_after(self):
+        limited = create_server(
+            "127.0.0.1", 0, str(Path(self.temp.name) / "limited.db"),
+            rate_limit_requests_per_minute=2,
+        )
+        worker = threading.Thread(target=limited.serve_forever, daemon=True)
+        worker.start()
+        base = f"http://127.0.0.1:{limited.server_address[1]}"
+        try:
+            for _ in range(2):
+                with urlopen(base + "/api/health", timeout=3) as response:
+                    self.assertEqual(response.status, 200)
+            with self.assertRaises(HTTPError) as error:
+                urlopen(base + "/api/health", timeout=3)
+            self.assertEqual(error.exception.code, 429)
+            self.assertGreaterEqual(int(error.exception.headers["Retry-After"]), 1)
+        finally:
+            limited.shutdown()
+            limited.server_close()
+            worker.join(timeout=2)
+
     def test_advanced_analytics_endpoint(self):
         status, analytics = self.get_json("/api/analytics")
         self.assertEqual(status, 200)
