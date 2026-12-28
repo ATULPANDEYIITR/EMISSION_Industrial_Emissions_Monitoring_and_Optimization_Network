@@ -5,6 +5,11 @@ All notable project changes are recorded here.
 ## [Unreleased]
 
 ### Added
+- Transactional ingestion audit trail with canonical SHA-256 payload digests and chained event hashes.
+- Bounded audit-event retrieval, audit-chain verification, and SQLite readiness/schema metadata in the health endpoint.
+- Additive SQLite schema version 2 initialization that preserves existing readings.
+
+### Added
 - Advanced per-stack analytics: robust modified-Z anomaly screening, EWMA smoothing, descriptive trends, stale/future and flatline diagnostics.
 - Pollutant mass-load calculations and an explainable sensor-fleet diagnostics dashboard.
 - `GET /api/analytics` with configurable freshness window and bounded lookback metadata.

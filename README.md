@@ -10,6 +10,7 @@ EMISSION is a local-first industrial stack-monitoring foundation. It validates i
 - Python HTTP API for health, overview, readings, individual measurements, and CSV ingestion.
 - Strict validation for required fields, facility/stack identity, timestamps, finite numeric values, physical ranges, request size, and CSV batch size.
 - Indexed SQLite persistence and dashboard read models for facilities, stacks, hourly trends, and latest threshold alerts.
+- Transactional ingestion audit records with SHA-256 payload digests, chained event hashes, and integrity verification.
 - Advanced per-stack diagnostics using robust Modified Z-scores, EWMA smoothing, descriptive trends, telemetry freshness and sensor flatline screening.
 - NOₓ, SO₂ and PM2.5 mass-load estimates in kg/h from measured concentrations and normalized stack flow.
 - Rule-based inspection recommendations tied to active signals. Recommendations are informational and require human review.
@@ -73,7 +74,9 @@ Edit `config/emission_thresholds.json` or set `THRESHOLDS_PATH` to a site-approv
 
 | Method | Endpoint | Purpose |
 |---|---|---|
-| GET | `/api/health` | Service status and version |
+| GET | `/api/health` | Service and SQLite readiness, schema version |
+| GET | `/api/audit?limit=50` | Latest 1–200 ingestion audit events |
+| GET | `/api/audit/verify` | Verify the complete audit hash chain |
 | GET | `/api/overview` | KPIs, facility/stack status, trend, alerts, recommendations |
 | GET | `/api/analytics?stale_after_minutes=90` | Robust anomaly screening, telemetry diagnostics and pollutant mass loads |
 | GET | `/api/readings?limit=100` | Latest 1–500 readings |

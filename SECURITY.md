@@ -22,3 +22,10 @@ Do not include credentials, private facility data, or personal information in pu
 ## Environmental integrity
 
 Thresholds and sample telemetry are demonstrations. Operational or legal decisions require verified instruments, approved measurement methods, representative averaging periods, and jurisdiction-specific validation.
+
+
+## Ingestion audit integrity
+
+Successful measurement writes create an audit event in the same SQLite transaction. Each event contains a timestamp, event type, record count, canonical payload SHA-256 digest, previous event hash and current event hash. The `/api/audit` and `/api/audit/verify` endpoints expose bounded metadata and chain verification.
+
+This hash chain detects many accidental or partial unauthorized changes, but it is not a tamper-proof ledger: a person able to rewrite the entire SQLite database can recompute the chain. For evidentiary or regulated environments, periodically anchor hashes outside the host and forward events to an access-controlled, append-only or immutable audit service. Audit endpoints inherit the application's local-only deployment boundary and are not a substitute for authentication.

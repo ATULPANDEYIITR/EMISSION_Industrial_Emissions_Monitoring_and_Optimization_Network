@@ -8,7 +8,15 @@ All request and response bodies use UTF-8 JSON, except the CSV text nested in th
 
 `GET /api/health`
 
-Returns service status and version.
+Returns service status, SQLite readiness, runtime SQLite version and database schema version. A storage readiness failure returns `503 Service Unavailable`.
+
+## Ingestion audit
+
+- `GET /api/audit?limit=50` returns the latest 1–200 audit events. The response includes event timestamp, type, record count, payload digest, previous hash and event hash.
+- `GET /api/audit/verify` verifies the complete chain from the genesis marker and reports the first invalid event, if found.
+- A successful single-reading write or CSV batch write is audited in the same SQLite transaction as the measurement insert. Rejected writes do not create events.
+
+The SHA-256 chain is tamper-evident, not tamper-proof. A database administrator able to rewrite the full database can recompute it. Production evidence requires an external immutable or access-controlled audit sink and independent hash anchoring.
 
 ## Overview
 
