@@ -76,7 +76,43 @@ class EmissionHandler(BaseHTTPRequestHandler):
     def do_GET(self) -> None:
         request = urlparse(self.path)
         if request.path == "/api/health":
-            self._send_json(200, {"status": "ok", "service": "EMISSION", "version": __version__})
+            try:
+                database = self.store.database_health()
+            except Exception:
+                LOGGER.exception("Database readiness check failed")
+                self._send_json(503, {
+                    "status": "degraded", "service": "EMISSION",
+                    "version": __version__, "database": {"status": "unavailable"},
+                })
+                return
+            self._send_json(200, {
+                "status": "ok", "service": "EMISSION",
+                "version": __version__, "database": database,
+            })
+            return
+        if request.path == "/api/audit/verify":
+            try:
+                self._send_json(200, self.store.verify_audit_chain())
+            except Exception:
+                LOGGER.exception("Audit chain verification failed")
+                self._send_json(500, {"error": "Audit verification is temporarily unavailable."})
+            return
+        if request.path == "/api/audit":
+            try:
+                limit = int(parse_qs(request.query).get("limit", ["50"])[0])
+                if limit < 1 or limit > 200:
+                    raise ValueError
+            except ValueError:
+                self._send_json(400, {"error": "limit must be an integer from 1 to 200."})
+                return
+            try:
+                self._send_json(200, {
+                    "items": self.store.list_audit_events(limit),
+                    "count": self.store.count_audit_events(),
+                })
+            except Exception:
+                LOGGER.exception("Audit event retrieval failed")
+                self._send_json(500, {"error": "Audit events are temporarily unavailable."})
             return
         if request.path == "/api/overview":
             self._send_json(200, self.store.overview())
