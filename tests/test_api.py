@@ -37,8 +37,25 @@ class ApiTests(unittest.TestCase):
     def test_health_and_dashboard(self):
         status, health = self.get_json("/api/health")
         self.assertEqual(status, 200); self.assertEqual(health["status"], "ok")
+        self.assertEqual(health["database"]["status"], "ok")
+        self.assertEqual(health["database"]["schema_version"], 2)
         status, overview = self.get_json("/api/overview")
         self.assertEqual(status, 200); self.assertEqual(overview["kpis"]["facilities"], 3)
+
+    def test_audit_endpoints_expose_metadata_and_valid_chain(self):
+        status, events = self.get_json("/api/audit")
+        self.assertEqual(status, 200)
+        self.assertEqual(events["count"], 1)
+        self.assertEqual(events["items"][0]["record_count"], 144)
+        status, verification = self.get_json("/api/audit/verify")
+        self.assertEqual(status, 200)
+        self.assertTrue(verification["valid"])
+        self.assertEqual(verification["events_checked"], 1)
+
+    def test_audit_endpoint_rejects_invalid_limit(self):
+        with self.assertRaises(HTTPError) as error:
+            urlopen(self.base + "/api/audit?limit=201", timeout=3)
+        self.assertEqual(error.exception.code, 400)
 
     def test_advanced_analytics_endpoint(self):
         status, analytics = self.get_json("/api/analytics")
@@ -56,6 +73,8 @@ class ApiTests(unittest.TestCase):
     def test_ingests_valid_reading(self):
         status, result = self.post_json("/api/readings", sample())
         self.assertEqual(status, 201); self.assertEqual(result["item"]["facility_id"], "FAC-01")
+        _, events = self.get_json("/api/audit")
+        self.assertEqual(events["count"], 2)
 
     def test_rejects_invalid_json_shape(self):
         with self.assertRaises(HTTPError) as error: self.post_json("/api/readings", ["not", "an", "object"])
