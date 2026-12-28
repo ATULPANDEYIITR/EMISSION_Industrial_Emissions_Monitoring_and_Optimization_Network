@@ -35,6 +35,37 @@ class AuditStoreTests(unittest.TestCase):
             self.assertEqual(events[0]["record_count"], 2)
             self.assertTrue(store.verify_audit_chain()["valid"])
 
+    def test_audit_hash_links_each_event_to_its_predecessor(self):
+        with tempfile.TemporaryDirectory() as directory:
+            store = EmissionStore(Path(directory) / "chain.db", seed_demo_data=False)
+            first = normalize_reading(sample())
+            store.insert_reading(first)
+            second = dict(first, stack_id="STACK-02")
+            store.insert_reading(second)
+            events = store.list_audit_events(limit=10)
+            self.assertEqual(len(events), 2)
+            self.assertEqual(events[0]["previous_hash"], events[1]["event_hash"])
+            self.assertTrue(store.verify_audit_chain()["valid"])
+
+    def test_measurement_write_rolls_back_when_audit_write_fails(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "atomic.db"
+            store = EmissionStore(path, seed_demo_data=False)
+            with sqlite3.connect(path) as connection:
+                connection.execute(
+                    """
+                    CREATE TRIGGER reject_audit_insert
+                    BEFORE INSERT ON ingestion_audit
+                    BEGIN
+                        SELECT RAISE(ABORT, 'forced audit failure');
+                    END
+                    """
+                )
+            with self.assertRaises(sqlite3.IntegrityError):
+                store.insert_reading(normalize_reading(sample()))
+            self.assertEqual(store.count_readings(), 0)
+            self.assertEqual(store.count_audit_events(), 0)
+
     def test_tampered_event_is_detected(self):
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "tamper.db"
